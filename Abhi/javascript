@@ -1,0 +1,172 @@
+class Calculator {
+    constructor(previousOperandTextElement, currentOperandTextElement) {
+        this.previousOperandTextElement = previousOperandTextElement;
+        this.currentOperandTextElement = currentOperandTextElement;
+        this.clear();
+    }
+
+    clear() {
+        this.currentOperand = '0';
+        this.previousOperand = '';
+        this.operation = undefined;
+    }
+
+    delete() {
+        if (this.currentOperand === '0') return;
+        this.currentOperand = this.currentOperand.toString().slice(0, -1);
+        if (this.currentOperand === '') {
+            this.currentOperand = '0';
+        }
+    }
+
+    appendNumber(number) {
+        if (number === '.' && this.currentOperand.includes('.')) return;
+        if (this.currentOperand === '0' && number !== '.') {
+            this.currentOperand = number.toString();
+        } else {
+            this.currentOperand = this.currentOperand.toString() + number.toString();
+        }
+    }
+
+    chooseOperation(operation) {
+        if (this.currentOperand === '' && this.previousOperand !== '') {
+            this.operation = operation;
+            this.previousOperand = `${this.previousOperand.slice(0,-1)}${operation}`;
+            return;
+        }
+        if (this.currentOperand === '') return;
+        if (this.previousOperand !== '') {
+            this.compute();
+        }
+        this.operation = operation;
+        this.previousOperand = `${this.currentOperand} ${operation}`;
+        this.currentOperand = '';
+    }
+
+    compute() {
+        let computation;
+        const prev = parseFloat(this.previousOperand);
+        const current = parseFloat(this.currentOperand);
+        if (isNaN(prev) || isNaN(current)) return;
+
+        // Use a mapping for display symbols to actual operators
+        const opMap = {
+            '÷': '/',
+            '×': '*',
+            '-': '-',
+            '+': '+'
+        };
+        const op = opMap[this.operation];
+        if (!op) return;
+        
+        // Use Function constructor for safe evaluation
+        try {
+            computation = new Function('a', 'b', `return a ${op} b`)(prev, current);
+            if (!isFinite(computation)) {
+                throw new Error("Result is not finite");
+            }
+        } catch (e) {
+            computation = 'Error';
+        }
+
+        this.currentOperand = computation;
+        this.operation = undefined;
+        this.previousOperand = '';
+    }
+
+    handlePercentage() {
+        if (this.currentOperand === '') return;
+        const current = parseFloat(this.currentOperand);
+        if (isNaN(current)) return;
+        this.currentOperand = (current / 100).toString();
+    }
+
+
+    updateDisplay() {
+        this.currentOperandTextElement.innerText = this.currentOperand;
+        if (this.operation != null) {
+            this.previousOperandTextElement.innerText = `${this.previousOperand}`;
+        } else {
+            this.previousOperandTextElement.innerText = '';
+        }
+    }
+}
+
+// --- DOM Element Selection ---
+const numberButtons = document.querySelectorAll('[data-number]');
+const operationButtons = document.querySelectorAll('[data-operation]');
+const equalsButton = document.querySelector('[data-equals]');
+const deleteButton = document.querySelector('[data-delete]');
+const allClearButton = document.querySelector('[data-all-clear]');
+const previousOperandTextElement = document.querySelector('[data-previous-operand]');
+const currentOperandTextElement = document.querySelector('[data-current-operand]');
+
+// --- Calculator Instance ---
+const calculator = new Calculator(previousOperandTextElement, currentOperandTextElement);
+
+// --- Event Listeners ---
+numberButtons.forEach(button => {
+    button.addEventListener('click', () => {
+        calculator.appendNumber(button.innerText);
+        calculator.updateDisplay();
+    });
+});
+
+operationButtons.forEach(button => {
+    button.addEventListener('click', () => {
+        const operation = button.innerText;
+        if (operation === '%') {
+            calculator.handlePercentage();
+        } else {
+            calculator.chooseOperation(operation);
+        }
+        calculator.updateDisplay();
+    });
+});
+
+equalsButton.addEventListener('click', () => {
+    calculator.compute();
+    calculator.updateDisplay();
+});
+
+allClearButton.addEventListener('click', () => {
+    calculator.clear();
+    calculator.updateDisplay();
+});
+
+deleteButton.addEventListener('click', () => {
+    calculator.delete();
+    calculator.updateDisplay();
+});
+
+// Optional: Add keyboard support
+window.addEventListener('keydown', (e) => {
+    const key = e.key;
+    if (key >= 0 && key <= 9 || key === '.') {
+        calculator.appendNumber(key);
+        calculator.updateDisplay();
+    }
+    if (key === '=' || key === 'Enter') {
+        e.preventDefault(); // Prevent form submission
+        calculator.compute();
+        calculator.updateDisplay();
+    }
+    if (key === 'Backspace') {
+        calculator.delete();
+        calculator.updateDisplay();
+    }
+    if (key === 'Escape') {
+        calculator.clear();
+        calculator.updateDisplay();
+    }
+    if (key === '+' || key === '-' || key === '*' || key === '/') {
+        // Map keyboard characters to display symbols
+        const opMap = { '*': '×', '/': '÷' };
+        calculator.chooseOperation(opMap[key] || key);
+        calculator.updateDisplay();
+    }
+     if (key === '%') {
+        calculator.handlePercentage();
+        calculator.updateDisplay();
+    }
+});
